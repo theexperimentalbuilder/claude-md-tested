@@ -63,7 +63,7 @@ Spoken numbers are written out for TTS where needed; exact strings go on screen.
 **VO:** Now cost. With no file, the average task cost eighteen point one cents. The slash init file cost eighteen point nine cents, that's four percent more. Smaller than the study's twenty percent, but the same direction. And the nine-line file cost sixteen point six cents, which is eight percent less than no file at all.
 [ON SCREEN] Cost bars per setup with deltas.
 
-**VO:** Notice the file itself isn't what costs money. The slash init file adds about about eighteen hundred tokens to every request, and with caching that's a fraction of a cent. The cost comes from behavior. With the long file, Claude made 10 model calls per task on average. With the short one, 7. Fewer detours, fewer retries.
+**VO:** Notice the file itself isn't what costs money. The slash init file adds about eighteen hundred tokens to every request, and with caching that's a fraction of a cent. The cost comes from behavior. With the long file, Claude made 10 model calls per task on average. With the short one, 7. Fewer detours, fewer retries.
 [ON SCREEN] Start-context bars (A 42,342 · B 44,118 · C 42,729) then model calls per task.
 
 ### 6:15 — Where a CLAUDE.md wins

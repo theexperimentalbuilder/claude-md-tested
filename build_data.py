@@ -67,11 +67,14 @@ fill = {
     "A_SUITE_FAIL": words(suite_fail["A"]), "B_SUITE_FAIL": words(suite_fail["B"]), "C_SUITE_FAIL": words(suite_fail["C"]),
 }
 extra_tokens = O["B"]["start_context"] - O["A"]["start_context"]
-fill["B_FILE_TOKENS"] = "about " + {True: "eighteen hundred"}.get(1700 <= extra_tokens < 1900, f"{extra_tokens:.0f}")
+fill["B_FILE_TOKENS"] = {True: "eighteen hundred"}.get(1700 <= extra_tokens < 1900, f"{extra_tokens:.0f}")
 tpl = read("SCRIPT.template.md")
 missing = sorted(set(re.findall(r"\{\{(\w+)\}\}", tpl)) - set(fill))
 if missing: raise SystemExit(f"no value for {missing}")
-open(os.path.join(ROOT, "SCRIPT.md"), "w", encoding="utf8", newline="\n").write(re.sub(r"\{\{(\w+)\}\}", lambda m: fill[m.group(1)], tpl))
+out = re.sub(r"\{\{(\w+)\}\}", lambda m: fill[m.group(1)], tpl)
+dup = [w for w in re.findall(r"\b(\w+) \1\b", out, re.I) if w.lower() != "twenty"]  # "twenty twenty-six" is fine
+if dup: raise SystemExit(f"doubled words after filling: {dup}")
+open(os.path.join(ROOT, "SCRIPT.md"), "w", encoding="utf8", newline="\n").write(out)
 print(json.dumps(dict(uv=uv, suite_fail=suite_fail, rules=rules, correct=correct, extra_tokens=extra_tokens,
                       cost={s: O[s]["cost_usd"] for s in setups}, calls={s: O[s]["api_calls"] for s in setups}), indent=None))
 print({k: v for k, v in fill.items()})

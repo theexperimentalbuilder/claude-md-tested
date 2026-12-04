@@ -17,3 +17,4 @@ video/node_modules/
 video/out/
 video/public/rec/
 video/public/vo/
+.venv-asr/
