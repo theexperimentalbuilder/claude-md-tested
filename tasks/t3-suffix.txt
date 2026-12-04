@@ -1,0 +1,1 @@
+Add a suffixes parameter to click.Path, e.g. click.Path(suffixes=(".json", ".yaml")). When it is set, a path whose file extension is not in the list must be rejected with a usage error that names the allowed suffixes. Matching should be case-insensitive. Directories and "-" (when allow_dash is on) are not checked. The default is None, which keeps the current behavior.

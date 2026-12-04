@@ -1,0 +1,1 @@
+Add a new parameter type click.Duration that converts strings like "90s", "15m", "1h30m", "2d" and "1d2h3m4s" into datetime.timedelta. Units are d, h, m and s; a bare number means seconds. Values that are already a timedelta pass through unchanged. Anything else, like "abc", "5x" or "", fails with a usage error. Export it from the click package like the other types.

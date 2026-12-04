@@ -1,0 +1,1 @@
+Add hex color support to click.style() and click.secho(): fg and bg should accept strings like "#ff8800" and the short form "#f80" (case-insensitive) and emit the same 24-bit ANSI codes an (r, g, b) tuple does. An invalid hex string like "#12345" or "#gggggg" should raise ValueError like other unknown colors.

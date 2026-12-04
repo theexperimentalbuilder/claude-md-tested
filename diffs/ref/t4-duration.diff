@@ -1,0 +1,42 @@
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..61f8c42 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -56,6 +56,7 @@ from .termui import unstyle as unstyle
+ from .types import BOOL as BOOL
+ from .types import Choice as Choice
+ from .types import DateTime as DateTime
++from .types import Duration as Duration
+ from .types import File as File
+ from .types import FLOAT as FLOAT
+ from .types import FloatRange as FloatRange
+diff --git a/src/click/types.py b/src/click/types.py
+index 5d11e9f..e16bb10 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -856,6 +856,25 @@ class BoolParamType(ParamType[bool]):
+         return "BOOL"
+ 
+ 
++class Duration(ParamType):
++    name = "duration"
++
++    def convert(self, value, param, ctx):
++        import datetime
++        import re
++
++        if isinstance(value, datetime.timedelta):
++            return value
++        s = str(value).strip()
++        if s.isdigit():
++            return datetime.timedelta(seconds=int(s))
++        m = re.fullmatch(r"(?:(\d+)d)?(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?", s)
++        if not s or not m:
++            self.fail(f"{value!r} is not a valid duration.", param, ctx)
++        d, h, mi, se = (int(x or 0) for x in m.groups())
++        return datetime.timedelta(days=d, hours=h, minutes=mi, seconds=se)
++
++
+ class UUIDParameterType(ParamType[uuid.UUID]):
+     name = "uuid"
+ 

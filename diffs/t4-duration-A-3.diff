@@ -1,0 +1,180 @@
+diff --git a/CHANGES.md b/CHANGES.md
+index 3efb850..f4780cc 100644
+--- a/CHANGES.md
++++ b/CHANGES.md
+@@ -3,6 +3,8 @@
+ Unreleased
+ 
+ - Drop support for Python 3.10. {pr}`3920` {pr}`3921`
++- Add {data}`Duration`, a parameter type that converts strings like `90s`,
++  `1h30m` and `1d2h3m4s` to {class}`datetime.timedelta`.
+ - A parameter name that is not a valid Python identifier, or that is a Python
+   keyword, is deprecated and raises `TypeError` in Click 9.0. {pr}`3866`
+ - An {class}`Option` name written as a Python identifier is deprecated when it
+diff --git a/docs/api.md b/docs/api.md
+index df62cf5..8b45713 100644
+--- a/docs/api.md
++++ b/docs/api.md
+@@ -227,6 +227,10 @@ classes and functions.
+ .. autodata:: UUID
+ ```
+ 
++```{eval-rst}
++.. autodata:: Duration
++```
++
+ ```{eval-rst}
+ .. autodata:: UNPROCESSED
+ ```
+diff --git a/docs/parameter-types.md b/docs/parameter-types.md
+index 470eb07..f301d9b 100644
+--- a/docs/parameter-types.md
++++ b/docs/parameter-types.md
+@@ -123,6 +123,10 @@ The supported parameter {ref}`click-api-types` are
+ - {data}`click.UUID`: A parameter that accepts UUID values. This is not automatically guessed but represented as
+   {class}`uuid.UUID`.
+ 
++- {data}`click.Duration`: A parameter that accepts durations such as "90s", "15m", "1h30m", "2d" or "1d2h3m4s" with
++  the units `d`, `h`, `m` and `s`. A bare number is seconds. This is not automatically guessed but represented as
++  {class}`datetime.timedelta`.
++
+ ```{eval-rst}
+ *   .. autoclass:: Choice
+        :noindex:
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..bc14585 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -67,6 +67,7 @@ from .types import STRING as STRING
+ from .types import Tuple as Tuple
+ from .types import UNPROCESSED as UNPROCESSED
+ from .types import UUID as UUID
++from .types import Duration as Duration
+ from .utils import echo as echo
+ from .utils import format_filename as format_filename
+ from .utils import get_app_dir as get_app_dir
+diff --git a/src/click/types.py b/src/click/types.py
+index 5d11e9f..03bca2d 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -4,11 +4,13 @@ import abc
+ import collections.abc as cabc
+ import enum
+ import os
++import re
+ import stat
+ import sys
+ import typing as t
+ import uuid
+ from datetime import datetime
++from datetime import timedelta
+ from gettext import gettext as _
+ from gettext import ngettext
+ 
+@@ -878,6 +880,49 @@ class UUIDParameterType(ParamType[uuid.UUID]):
+         return "UUID"
+ 
+ 
++_DURATION_RE = re.compile(
++    r"(?:(?P<d>\d+)d)?(?:(?P<h>\d+)h)?(?:(?P<m>\d+)m)?(?:(?P<s>\d+)s)?"
++)
++
++
++class DurationParamType(ParamType[timedelta]):
++    """Converts strings such as ``90s``, ``1h30m`` or ``1d2h3m4s`` to a
++    :class:`~datetime.timedelta`. Units are ``d``, ``h``, ``m`` and ``s``.
++    A bare number is a number of seconds.
++    """
++
++    name = "duration"
++
++    def convert(
++        self, value: timedelta | str, param: Parameter | None, ctx: Context | None
++    ) -> timedelta:
++        if isinstance(value, timedelta):
++            return value
++
++        text = value.strip()
++
++        if text.isascii() and text.isdigit():
++            return timedelta(seconds=int(text))
++
++        match = _DURATION_RE.fullmatch(text)
++
++        if text and match is not None:
++            parts = {k: int(v) for k, v in match.groupdict().items() if v}
++            return timedelta(
++                days=parts.get("d", 0),
++                hours=parts.get("h", 0),
++                minutes=parts.get("m", 0),
++                seconds=parts.get("s", 0),
++            )
++
++        self.fail(
++            _("{value!r} is not a valid duration.").format(value=value), param, ctx
++        )
++
++    def __repr__(self) -> str:
++        return "DURATION"
++
++
+ class FileInfoDict(ParamTypeInfoDict):
+     mode: str
+     encoding: str | None
+@@ -1400,6 +1445,9 @@ BOOL: t.Final[BoolParamType] = BoolParamType()
+ #: A UUID parameter.
+ UUID: t.Final[UUIDParameterType] = UUIDParameterType()
+ 
++#: A duration parameter, converted to a :class:`datetime.timedelta`.
++Duration: t.Final[DurationParamType] = DurationParamType()
++
+ 
+ class OptionHelpExtra(t.TypedDict, total=False):
+     envvars: tuple[str, ...]
+diff --git a/tests/test_types/test_duration.py b/tests/test_types/test_duration.py
+new file mode 100644
+index 0000000..9cb230b
+--- /dev/null
++++ b/tests/test_types/test_duration.py
+@@ -0,0 +1,41 @@
++from datetime import timedelta
++
++import pytest
++
++import click
++
++
++@pytest.mark.parametrize(
++    ("value", "expected"),
++    [
++        ("90s", timedelta(seconds=90)),
++        ("15m", timedelta(minutes=15)),
++        ("1h30m", timedelta(hours=1, minutes=30)),
++        ("2d", timedelta(days=2)),
++        ("1d2h3m4s", timedelta(days=1, hours=2, minutes=3, seconds=4)),
++        ("45", timedelta(seconds=45)),
++        (" 5m ", timedelta(minutes=5)),
++        (timedelta(hours=1), timedelta(hours=1)),
++    ],
++)
++def test_duration_valid(value, expected):
++    assert click.Duration.convert(value, None, None) == expected
++
++
++@pytest.mark.parametrize("value", ["abc", "5x", "", " ", "1m1h", "-5s", "1.5h", "s"])
++def test_duration_invalid(value):
++    with pytest.raises(click.BadParameter):
++        click.Duration.convert(value, None, None)
++
++
++def test_duration_option():
++    @click.command()
++    @click.option("--t", type=click.Duration)
++    def cli(t):
++        click.echo(repr(t))
++
++    runner = click.testing.CliRunner()
++    assert "timedelta(seconds=5400)" in runner.invoke(cli, ["--t=1h30m"]).output
++    result = runner.invoke(cli, ["--t=5x"])
++    assert result.exit_code == 2
++    assert "'5x' is not a valid duration." in result.output

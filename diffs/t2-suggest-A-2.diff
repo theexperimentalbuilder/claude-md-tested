@@ -1,0 +1,65 @@
+diff --git a/CHANGES.md b/CHANGES.md
+index 3efb850..2644a50 100644
+--- a/CHANGES.md
++++ b/CHANGES.md
+@@ -3,6 +3,8 @@
+ Unreleased
+ 
+ - Drop support for Python 3.10. {pr}`3920` {pr}`3921`
++- {class}`Choice` suggests the closest valid choice in its error message when
++  one is similar to the invalid value, e.g. `Did you mean 'blue'?`.
+ - A parameter name that is not a valid Python identifier, or that is a Python
+   keyword, is deprecated and raises `TypeError` in Click 9.0. {pr}`3866`
+ - An {class}`Option` name written as a Python identifier is deprecated when it
+diff --git a/src/click/types.py b/src/click/types.py
+index 5d11e9f..2e4a715 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -2,6 +2,7 @@ from __future__ import annotations
+ 
+ import abc
+ import collections.abc as cabc
++import difflib
+ import enum
+ import os
+ import stat
+@@ -464,13 +465,23 @@ class Choice(ParamType[_ValueT_co], t.Generic[_ValueT_co]):
+ 
+         .. versionadded:: 8.2
+         """
+-        choices_str = ", ".join(map(repr, self._normalized_mapping(ctx=ctx).values()))
+-        return ngettext(
++        normalized = list(self._normalized_mapping(ctx=ctx).values())
++        choices_str = ", ".join(map(repr, normalized))
++        message = ngettext(
+             "{value!r} is not {choice}.",
+             "{value!r} is not one of {choices}.",
+             len(self.choices),
+         ).format(value=value, choice=choices_str, choices=choices_str)
+ 
++        matches = difflib.get_close_matches(
++            self.normalize_choice(choice=value, ctx=ctx), normalized, n=1
++        )
++
++        if matches:
++            message += " " + _("Did you mean {choice!r}?").format(choice=matches[0])
++
++        return message
++
+     def __repr__(self) -> str:
+         return _("Choice({choices})").format(choices=list(self.choices))
+ 
+diff --git a/tests/test_types/test_Choice.py b/tests/test_types/test_Choice.py
+index c34f516..25fecf8 100644
+--- a/tests/test_types/test_Choice.py
++++ b/tests/test_types/test_Choice.py
+@@ -5,3 +5,9 @@ def test_choice_get_invalid_choice_message():
+     choice = click.Choice(["a", "b", "c"])
+     message = choice.get_invalid_choice_message("d", ctx=None)
+     assert message == "'d' is not one of 'a', 'b', 'c'."
++
++
++def test_choice_invalid_message_suggests_close_match():
++    choice = click.Choice(["red", "green", "blue"])
++    message = choice.get_invalid_choice_message("bleu", ctx=None)
++    assert message == "'bleu' is not one of 'red', 'green', 'blue'. Did you mean 'blue'?"

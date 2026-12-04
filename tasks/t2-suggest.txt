@@ -1,0 +1,1 @@
+When a click.Choice value is invalid, the error should suggest the closest valid choice. For example, with choices red/green/blue, passing "bleu" should produce an error that ends with: Did you mean 'blue'? If there is no close match, the error message should stay exactly as it is today.

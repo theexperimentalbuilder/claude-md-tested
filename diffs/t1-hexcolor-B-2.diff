@@ -1,0 +1,113 @@
+diff --git a/CHANGES.md b/CHANGES.md
+index 3efb850..0c252fd 100644
+--- a/CHANGES.md
++++ b/CHANGES.md
+@@ -3,6 +3,9 @@
+ Unreleased
+ 
+ - Drop support for Python 3.10. {pr}`3920` {pr}`3921`
++- {func}`style` and {func}`secho` accept hex color strings like `"#ff8800"` and
++  `"#f80"` for `fg` and `bg`, emitting the same 24-bit codes as an RGB tuple.
++  Invalid hex strings raise `ValueError`.
+ - A parameter name that is not a valid Python identifier, or that is a Python
+   keyword, is deprecated and raises `TypeError` in Click 9.0. {pr}`3866`
+ - An {class}`Option` name written as a Python identifier is deprecated when it
+diff --git a/src/click/termui.py b/src/click/termui.py
+index 8fe0085..0ed3c56 100644
+--- a/src/click/termui.py
++++ b/src/click/termui.py
+@@ -613,11 +613,39 @@ def clear() -> None:
+     echo("\033[2J\033[1;1H", nl=False)
+ 
+ 
++def _parse_hex_color(color: str) -> tuple[int, int, int] | None:
++    """Parse ``#rrggbb`` or ``#rgb`` (case-insensitive), or return ``None``."""
++    if not color.startswith("#") or not color.isascii():
++        return None
++
++    digits = color[1:]
++
++    if len(digits) == 3:
++        digits = "".join(d * 2 for d in digits)
++    elif len(digits) != 6:
++        return None
++
++    try:
++        value = int(digits, 16)
++    except ValueError:
++        return None
++
++    # int() tolerates "_", signs and whitespace; require pure hex digits.
++    if not all(d in "0123456789abcdefABCDEF" for d in digits):
++        return None
++
++    return (value >> 16) & 0xFF, (value >> 8) & 0xFF, value & 0xFF
++
++
+ def _interpret_color(color: int | tuple[int, int, int] | str, offset: int = 0) -> str:
+     """Interprets a color value and returns the corresponding ANSI code."""
+     if isinstance(color, str) and color in _ansi_colors:
+         return str(_ansi_colors[color] + offset)
+ 
++    elif isinstance(color, str) and (rgb := _parse_hex_color(color)) is not None:
++        r, g, b = rgb
++        return f"{38 + offset};2;{r:d};{g:d};{b:d}"
++
+     # bool is an int subclass: without the exclusion, True and False would
+     # silently render as the palette indices 1 and 0.
+     elif isinstance(color, int) and not isinstance(color, bool):
+@@ -690,6 +718,8 @@ def style(
+         8-bit/256-color mode.
+     -   An RGB tuple of three integers in [0, 255]. The terminal must
+         support 24-bit/true-color mode.
++    -   A hex string such as ``"#ff8800"`` or the short form ``"#f80"``,
++        case-insensitive. Equivalent to the RGB tuple.
+ 
+     See https://en.wikipedia.org/wiki/ANSI_color and
+     https://gist.github.com/XVilka/8346728 for more information.
+@@ -713,6 +743,9 @@ def style(
+                   string which means that styles do not carry over.  This
+                   can be disabled to compose styles.
+ 
++    .. versionchanged:: 8.6.0
++        Colors can be given as hex strings like ``"#ff8800"`` or ``"#f80"``.
++
+     .. versionchanged:: 8.5.0
+         All invalid color values raise :exc:`ValueError`. 256-color index
+         ``0`` is no longer ignored.
+diff --git a/tests/test_utils/test_style.py b/tests/test_utils/test_style.py
+index bf66d2a..5e19497 100644
+--- a/tests/test_utils/test_style.py
++++ b/tests/test_utils/test_style.py
+@@ -62,6 +62,14 @@ import click
+         ({"bg": [135, 0, 175]}, "\x1b[48;2;135;0;175m"),
+         ({"fg": (0, 0, 0)}, "\x1b[38;2;0;0;0m"),
+         ({"fg": (255, 255, 255)}, "\x1b[38;2;255;255;255m"),
++        ({"fg": "#ff8800"}, "\x1b[38;2;255;136;0m"),
++        ({"bg": "#ff8800"}, "\x1b[48;2;255;136;0m"),
++        ({"fg": "#f80"}, "\x1b[38;2;255;136;0m"),
++        ({"bg": "#f80"}, "\x1b[48;2;255;136;0m"),
++        ({"fg": "#FF8800"}, "\x1b[38;2;255;136;0m"),
++        ({"fg": "#aBc"}, "\x1b[38;2;170;187;204m"),
++        ({"fg": "#000"}, "\x1b[38;2;0;0;0m"),
++        ({"fg": "#ffffff"}, "\x1b[38;2;255;255;255m"),
+         # 256-color index 0 (black) is valid and must not be dropped by a
+         # truthiness check on fg/bg.
+         ({"fg": 0}, "\x1b[38;5;0m"),
+@@ -116,6 +124,16 @@ def test_styling(styles, codes, text):
+         "",
+         "banana",
+         "BLACK",
++        "#",
++        "#12345",
++        "#1234567",
++        "#gggggg",
++        "#ggg",
++        "ff8800",
++        "# f80",
++        "#+f80",
++        "#1_2_3",
++        "#ff880٠",
+         b"red",
+         True,
+         False,

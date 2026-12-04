@@ -1,0 +1,23 @@
+diff --git a/src/click/termui.py b/src/click/termui.py
+index 8fe0085..ebc5923 100644
+--- a/src/click/termui.py
++++ b/src/click/termui.py
+@@ -635,6 +635,18 @@ def _interpret_color(color: int | tuple[int, int, int] | str, offset: int = 0) -
+         r, g, b = color
+         return f"{38 + offset};2;{r:d};{g:d};{b:d}"
+ 
++    elif isinstance(color, str) and color.startswith("#"):
++        h = color[1:]
++        if len(h) == 3:
++            h = "".join(c * 2 for c in h)
++        if len(h) == 6:
++            try:
++                r, g, b = (int(h[i : i + 2], 16) for i in (0, 2, 4))
++            except ValueError:
++                pass
++            else:
++                return f"{38 + offset};2;{r:d};{g:d};{b:d}"
++
+     raise ValueError(_("Unknown color {colour!r}").format(colour=color))
+ 
+ 

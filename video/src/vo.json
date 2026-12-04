@@ -1,0 +1,234 @@
+[
+ {
+  "id": "vo01",
+  "section": "Hook",
+  "text": "Every Claude Code tutorial tells you the same thing. Step one: run slash init, and let Claude write a CLAUDE.md for your project.",
+  "words": 23,
+  "est_s": 9.72,
+  "audio_s": 8.32
+ },
+ {
+  "id": "vo02",
+  "section": "Hook",
+  "text": "But a new study from E T H Zurich found that these files don't make coding agents any better at their tasks. They just make them more expensive. So I tested it myself. Thirty-six runs, three different setups, one real open source project. And the best file I tested was nine lines long.",
+  "words": 53,
+  "est_s": 21.48,
+  "audio_s": 17.68
+ },
+ {
+  "id": "vo03",
+  "section": "What CLAUDE.md is",
+  "text": "Quick refresher. CLAUDE.md is a plain text file in your project. Claude Code reads it at the start of every session and keeps it in context for the whole conversation. So it's the place for things you'd otherwise have to explain again every time, like how to run the tests, or a rule your team always follows.",
+  "words": 57,
+  "est_s": 23.05,
+  "audio_s": 17.76
+ },
+ {
+  "id": "vo04",
+  "section": "What CLAUDE.md is",
+  "text": "And there's a cost. Everything in that file rides along with every single request Claude makes. Prompt caching makes that cheap, but the bigger cost is what the file makes Claude do. Every instruction is something it will try to follow, whether or not it helps the task in front of it.",
+  "words": 52,
+  "est_s": 21.09,
+  "audio_s": 16.24
+ },
+ {
+  "id": "vo05",
+  "section": "The study",
+  "text": "The study is called Evaluating AGENTS dot M D. It was presented at I C L R twenty twenty-six, and it won runner-up best paper at the workshop. The researchers ran several coding agents and models on real GitHub issues, with and without a context file.",
+  "words": 46,
+  "est_s": 18.74,
+  "audio_s": 15.6
+ },
+ {
+  "id": "vo06",
+  "section": "The study",
+  "text": "Three findings. One: context files did not improve task success. Files written by a model actually lowered it slightly. Two: they raised the cost by over twenty percent. Three: the agents did follow the instructions. They tested more and explored more files. It just didn't turn into more solved tasks. Their advice: describe only minimal requirements.",
+  "words": 56,
+  "est_s": 22.66,
+  "audio_s": 24.08
+ },
+ {
+  "id": "vo07",
+  "section": "The study",
+  "text": "That's a benchmark though. I wanted to see what happens with Claude Code, on a normal project, with the file people actually use.",
+  "words": 23,
+  "est_s": 9.72,
+  "audio_s": 7.12
+ },
+ {
+  "id": "vo08",
+  "section": "My test setup",
+  "text": "The project is Click, the popular Python library for building command line tools. Seventeen source files, about thirteen thousand lines of code, and a test suite with over two and a half thousand tests. It ships with no CLAUDE.md of its own.",
+  "words": 42,
+  "est_s": 17.17,
+  "audio_s": 14.24
+ },
+ {
+  "id": "vo09",
+  "section": "My test setup",
+  "text": "Setup A has no file at all. Setup B is exactly what slash init generated: forty-eight lines covering commands, conventions and a full architecture tour. Setup C is a file I wrote by hand. Nine lines, only things Claude can't figure out by reading the code. The exact test command for this machine, and the house rules.",
+  "words": 57,
+  "est_s": 23.05,
+  "audio_s": 20.08
+ },
+ {
+  "id": "vo10",
+  "section": "My test setup",
+  "text": "Then four tasks, the kind you'd actually hand to Claude. Hex colors for styled text. A \"did you mean\" hint when someone picks an invalid choice. A file extension filter for paths. And a brand new duration type.",
+  "words": 38,
+  "est_s": 15.6,
+  "audio_s": 13.52
+ },
+ {
+  "id": "vo11",
+  "section": "My test setup",
+  "text": "Every task ran three times with every setup. Same model, Sonnet, same starting commit, same prompt. That's thirty-six runs. I graded each one with hidden tests Claude never saw, then ran the full test suite on top.",
+  "words": 37,
+  "est_s": 15.21,
+  "audio_s": 14.08
+ },
+ {
+  "id": "vo12",
+  "section": "Results: correctness",
+  "text": "First, the question everyone cares about. Did the file make Claude solve more tasks? No. All three setups passed the hidden tests on every one of the tasks. Exactly what the study found. On tasks like these, a context file doesn't make the model any smarter.",
+  "words": 46,
+  "est_s": 18.74,
+  "audio_s": 15.92
+ },
+ {
+  "id": "vo13",
+  "section": "Where the /init file hurts",
+  "text": "So where's the difference? Watch this run with the slash init file. The file says run tests with uv run pytest. That's how the project's maintainers work. But this machine doesn't have uv installed. So Claude tries it, it fails, it tries again, then it goes looking for another way.",
+  "words": 50,
+  "est_s": 20.31,
+  "audio_s": 18.32
+ },
+ {
+  "id": "vo14",
+  "section": "Where the /init file hurts",
+  "text": "The file was accurate for the people who wrote the project. It was wrong for this machine. And Claude trusted it. Even with no file, Claude guessed uv ten times, because the project ships a uv lock file. With the slash init file telling it to, that jumped to twenty-four, and every one of them failed. With the minimal file, which names the right command, it never tried once.",
+  "words": 69,
+  "est_s": 27.76,
+  "audio_s": 22.32
+ },
+ {
+  "id": "vo15",
+  "section": "Where the /init file hurts",
+  "text": "And here's the part that actually matters. When the test command failed, Claude often gave up on testing. Look at the end of this run. It says: please run the tests before committing, I haven't run them. With the slash init file, Claude got the test suite running in only four of twelve runs. With no file, ten. With the nine-line file, all twelve.",
+  "words": 64,
+  "est_s": 25.8,
+  "audio_s": 20.8
+ },
+ {
+  "id": "vo16",
+  "section": "Where the /init file hurts",
+  "text": "That's the trap with generated files. They describe the project the way it looks from the repo. They can't know your machine, your team, or which parts actually matter.",
+  "words": 29,
+  "est_s": 12.07,
+  "audio_s": 9.44
+ },
+ {
+  "id": "vo17",
+  "section": "Cost and speed",
+  "text": "Now cost. With no file, the average task cost eighteen point one cents. The slash init file cost eighteen point nine cents, that's four percent more. Smaller than the study's twenty percent, but the same direction. And the nine-line file cost sixteen point six cents, which is eight percent less than no file at all.",
+  "words": 55,
+  "est_s": 22.27,
+  "audio_s": 19.36
+ },
+ {
+  "id": "vo18",
+  "section": "Cost and speed",
+  "text": "Notice the file itself isn't what costs money. The slash init file adds about about eighteen hundred tokens to every request, and with caching that's a fraction of a cent. The cost comes from behavior. With the long file, Claude made 10 model calls per task on average. With the short one, 7. Fewer detours, fewer retries.",
+  "words": 57,
+  "est_s": 23.05,
+  "audio_s": 20.0
+ },
+ {
+  "id": "vo19",
+  "section": "Where a CLAUDE.md wins",
+  "text": "But here's the part the headline misses. A CLAUDE.md does help, just not with solving the task. It helps with doing the task your team's way.",
+  "words": 26,
+  "est_s": 10.9,
+  "audio_s": 9.36
+ },
+ {
+  "id": "vo20",
+  "section": "Where a CLAUDE.md wins",
+  "text": "Click has rules. Every change gets an entry in the changelog. New features get a \"version added\" note in the docs. And every change comes with tests. I scored every run on those three rules. With no file, Claude followed eighty-one percent of them. With the slash init file, eighty-nine percent. With the nine-line file, all of them. Every rule, in every run.",
+  "words": 63,
+  "est_s": 25.41,
+  "audio_s": 23.04
+ },
+ {
+  "id": "vo21",
+  "section": "Where a CLAUDE.md wins",
+  "text": "And one more check. After each run, I ran Click's full test suite. With no file, three of the twelve runs broke an existing test. With the slash init file, three. With the minimal file, one.",
+  "words": 36,
+  "est_s": 14.82,
+  "audio_s": 12.24
+ },
+ {
+  "id": "vo22",
+  "section": "Where a CLAUDE.md wins",
+  "text": "Six of those seven failures were the same hidden rule. Click keeps its imports light, so some modules get imported inside functions, not at the top of a file. There's a test that enforces it. And neither file mentioned it, including mine.",
+  "words": 42,
+  "est_s": 17.17,
+  "audio_s": 14.0
+ },
+ {
+  "id": "vo23",
+  "section": "Where a CLAUDE.md wins",
+  "text": "That's exactly how Anthropic says you should grow this file. Add a line when Claude makes the same mistake twice. Not before. So that rule just earned its place as line ten.",
+  "words": 32,
+  "est_s": 13.25,
+  "audio_s": 10.72
+ },
+ {
+  "id": "vo24",
+  "section": "Scoreboard",
+  "text": "So here's the full scoreboard. Same correctness everywhere. The slash init file was the most expensive, and it sent Claude after commands that didn't work on this machine. The nine-line file was the cheapest, needed the fewest model calls, tested its own work every time, broke the fewest tests, and it was the only one that followed every rule in every run.",
+  "words": 62,
+  "est_s": 25.01,
+  "audio_s": 21.12
+ },
+ {
+  "id": "vo25",
+  "section": "Scoreboard",
+  "text": "To be fair: this is one project, four tasks and one model. Twelve runs per setup is enough to see a pattern, not enough to prove one. Your numbers will be different, so test it on your own repo.",
+  "words": 39,
+  "est_s": 15.99,
+  "audio_s": 11.68
+ },
+ {
+  "id": "vo26",
+  "section": "How to write a good one",
+  "text": "So how do you write a good one? Start from the slash init file if you like, then cut. Delete the architecture tour. Claude reads the code faster than it reads your summary of it. Delete anything it would figure out on its own, like the language or the folder layout. Delete generic advice like write clean code.",
+  "words": 58,
+  "est_s": 23.45,
+  "audio_s": 17.92
+ },
+ {
+  "id": "vo27",
+  "section": "How to write a good one",
+  "text": "Keep commands that work on your machine, exactly as you'd type them. Keep rules that aren't obvious from the code. And keep it short. Anthropic's own docs say under two hundred lines, and the shorter it is, the more reliably Claude follows it.",
+  "words": 43,
+  "est_s": 17.56,
+  "audio_s": 14.8
+ },
+ {
+  "id": "vo28",
+  "section": "Checklist",
+  "text": "Here's the checklist. Screenshot this one.",
+  "words": 6,
+  "est_s": 3.05,
+  "audio_s": 2.56
+ },
+ {
+  "id": "vo29",
+  "section": "Outro",
+  "text": "All three files, the four tasks, the hidden tests and the scripts are free on GitHub, link in the description. Run it on your own project and post your numbers in the comments. I'm curious if yours match mine. And if you want more tests like this, with real numbers instead of vibes, subscribe.",
+  "words": 54,
+  "est_s": 21.88,
+  "audio_s": 15.68
+ }
+]

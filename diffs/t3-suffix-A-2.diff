@@ -1,0 +1,153 @@
+diff --git a/CHANGES.md b/CHANGES.md
+index 3efb850..4a281b2 100644
+--- a/CHANGES.md
++++ b/CHANGES.md
+@@ -2,6 +2,8 @@
+ 
+ Unreleased
+ 
++- Add the `suffixes` parameter to {class}`Path`, which rejects a file whose
++  extension is not in the list, ignoring case.
+ - Drop support for Python 3.10. {pr}`3920` {pr}`3921`
+ - A parameter name that is not a valid Python identifier, or that is a Python
+   keyword, is deprecated and raises `TypeError` in Click 9.0. {pr}`3866`
+diff --git a/src/click/types.py b/src/click/types.py
+index 5d11e9f..22d324e 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -1049,6 +1049,12 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+     :param path_type: Convert the incoming path value to this type. If
+         ``None``, keep Python's default, which is ``str``. Useful to
+         convert to :class:`pathlib.Path`.
++    :param suffixes: If set, a file's extension, such as ``".json"``, must
++        be one of these, compared case-insensitively. Directories and a
++        dash allowed by ``allow_dash`` are not checked.
++
++    .. versionchanged:: 8.6
++        Added the ``suffixes`` parameter.
+ 
+     .. versionchanged:: 8.5.1
+         Reveal the actual type of the value as converted from raw input.
+@@ -1073,6 +1079,7 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+     executable: bool
+     resolve_path: bool
+     allow_dash: bool
++    suffixes: tuple[str, ...] | None
+     name: str
+ 
+     def __init__(
+@@ -1086,6 +1093,7 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+         allow_dash: bool = False,
+         path_type: type[_PathT_co] | None = None,
+         executable: bool = False,
++        suffixes: str | cabc.Iterable[str] | None = None,
+     ) -> None:
+         self.exists = exists
+         self.file_okay = file_okay
+@@ -1097,6 +1105,13 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+         self.allow_dash = allow_dash
+         self.type: type[_PathT_co] | None = path_type
+ 
++        if suffixes is None:
++            self.suffixes = None
++        else:
++            if isinstance(suffixes, str):
++                suffixes = (suffixes,)
++            self.suffixes = tuple(suffix.lower() for suffix in suffixes)
++
+         if self.file_okay and not self.dir_okay:
+             self.name = _("file")
+         elif self.dir_okay and not self.file_okay:
+@@ -1129,6 +1144,32 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+ 
+         return t.cast("_PathT_co", rv)
+ 
++    def _check_suffix(
++        self,
++        rv: str | os.PathLike[str],
++        value: str | os.PathLike[str],
++        param: Parameter | None,
++        ctx: Context | None,
++    ) -> None:
++        if self.suffixes is None:
++            return
++
++        suffix = os.path.splitext(os.fsdecode(rv))[1].lower()
++
++        if suffix not in self.suffixes:
++            self.fail(
++                _(
++                    "{name} {filename!r} must have one of the suffixes:"
++                    " {suffixes}."
++                ).format(
++                    name=self.name.title(),
++                    filename=format_filename(value),
++                    suffixes=", ".join(self.suffixes),
++                ),
++                param,
++                ctx,
++            )
++
+     def convert(
+         self,
+         value: str | os.PathLike[str],
+@@ -1148,6 +1189,7 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+                 st = os.stat(rv)
+             except OSError:
+                 if not self.exists:
++                    self._check_suffix(rv, value, param, ctx)
+                     return self.coerce_path_result(rv)
+                 self.fail(
+                     _("{name} {filename!r} does not exist.").format(
+@@ -1157,6 +1199,9 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+                     ctx,
+                 )
+ 
++            if not stat.S_ISDIR(st.st_mode):
++                self._check_suffix(rv, value, param, ctx)
++
+             if not self.file_okay and stat.S_ISREG(st.st_mode):
+                 self.fail(
+                     _("{name} {filename!r} is a file.").format(
+diff --git a/tests/test_types/test_Path.py b/tests/test_types/test_Path.py
+index 09df7bc..6451f74 100644
+--- a/tests/test_types/test_Path.py
++++ b/tests/test_types/test_Path.py
+@@ -188,3 +188,37 @@ def test_path_type(runner, cls, expect):
+ 
+ def test_path_converted_type_parameter_at_runtime():
+     assert t.get_args(click.Path[pathlib.Path]) == (pathlib.Path,)
++
++
++@pytest.mark.parametrize("name", ["a.json", "a.YAML", "dir/a.Json"])
++def test_suffixes_accepted(name):
++    t_ = click.Path(suffixes=(".json", ".yaml"))
++    assert t_.convert(name, None, None) == name
++
++
++@pytest.mark.parametrize("name", ["a.txt", "a", "a.json.bak"])
++def test_suffixes_rejected(name):
++    t_ = click.Path(suffixes=(".json", ".yaml"))
++    with pytest.raises(click.BadParameter, match=r"\.json, \.yaml"):
++        t_.convert(name, None, None)
++
++
++def test_suffixes_existing_file_and_directory(tmp_path):
++    t_ = click.Path(exists=True, suffixes=(".json",))
++    f = tmp_path / "a.txt"
++    f.write_text("x")
++    with pytest.raises(click.BadParameter):
++        t_.convert(str(f), None, None)
++    d = tmp_path / "d.txt"
++    d.mkdir()
++    assert t_.convert(str(d), None, None) == str(d)
++
++
++def test_suffixes_dash_not_checked():
++    t_ = click.Path(allow_dash=True, suffixes=(".json",))
++    assert t_.convert("-", None, None) == "-"
++
++
++def test_suffixes_default_none():
++    assert click.Path().suffixes is None
++    assert click.Path().convert("a.txt", None, None) == "a.txt"

@@ -1,0 +1,162 @@
+diff --git a/CHANGES.md b/CHANGES.md
+index 3efb850..bcc46ef 100644
+--- a/CHANGES.md
++++ b/CHANGES.md
+@@ -28,6 +28,9 @@ Unreleased
+   keyword arguments like `color`. {issue}`2110` {pr}`3896`
+ - Help pages no longer break a line within a hyphenated word, like an option
+   name, or within a long word. {issue}`3362` {pr}`3902`
++- Add {class}`Duration`, a parameter type that converts strings like `90s`,
++  `1h30m` and `1d2h3m4s` to {class}`datetime.timedelta`. A bare number means
++  seconds.
+ 
+ ## Version 8.5.1
+ 
+diff --git a/docs/api.md b/docs/api.md
+index df62cf5..23c0d94 100644
+--- a/docs/api.md
++++ b/docs/api.md
+@@ -256,6 +256,10 @@ classes and functions.
+ .. autoclass:: DateTime
+ ```
+ 
++```{eval-rst}
++.. autoclass:: Duration
++```
++
+ ```{eval-rst}
+ .. autoclass:: Tuple
+ ```
+diff --git a/docs/parameter-types.md b/docs/parameter-types.md
+index 470eb07..8a92b06 100644
+--- a/docs/parameter-types.md
++++ b/docs/parameter-types.md
+@@ -133,6 +133,11 @@ The supported parameter {ref}`click-api-types` are
+        :noindex:
+ ```
+ 
++```{eval-rst}
++*   .. autoclass:: Duration
++       :noindex:
++```
++
+ ```{eval-rst}
+ *   .. autoclass:: File
+        :noindex:
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..61f8c42 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -56,6 +56,7 @@ from .termui import unstyle as unstyle
+ from .types import BOOL as BOOL
+ from .types import Choice as Choice
+ from .types import DateTime as DateTime
++from .types import Duration as Duration
+ from .types import File as File
+ from .types import FLOAT as FLOAT
+ from .types import FloatRange as FloatRange
+diff --git a/src/click/types.py b/src/click/types.py
+index 5d11e9f..3dfc7e7 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -4,11 +4,13 @@ import abc
+ import collections.abc as cabc
+ import enum
+ import os
++import re
+ import stat
+ import sys
+ import typing as t
+ import uuid
+ from datetime import datetime
++from datetime import timedelta
+ from gettext import gettext as _
+ from gettext import ngettext
+ 
+@@ -878,6 +880,51 @@ class UUIDParameterType(ParamType[uuid.UUID]):
+         return "UUID"
+ 
+ 
++_DURATION_RE = re.compile(
++    r"(?:(?P<d>\d+)d)?(?:(?P<h>\d+)h)?(?:(?P<m>\d+)m)?(?:(?P<s>\d+)s)?"
++)
++
++
++class Duration(ParamType[timedelta]):
++    """Converts a string like ``90s``, ``1h30m`` or ``1d2h3m4s`` to a
++    :class:`datetime.timedelta`. The units are ``d``, ``h``, ``m`` and
++    ``s``, in that order, and a bare number means seconds. A value that is
++    already a :class:`~datetime.timedelta` is returned unchanged.
++
++    .. versionadded:: 8.6
++    """
++
++    name = "duration"
++
++    def convert(
++        self, value: timedelta | str, param: Parameter | None, ctx: Context | None
++    ) -> timedelta:
++        if isinstance(value, timedelta):
++            return value
++
++        text = value.strip()
++
++        if text.isascii() and text.isdigit():
++            return timedelta(seconds=int(text))
++
++        match = _DURATION_RE.fullmatch(text)
++
++        if not text or match is None:
++            self.fail(
++                _("{value!r} is not a valid duration.").format(value=value), param, ctx
++            )
++
++        return timedelta(
++            days=int(match["d"] or 0),
++            hours=int(match["h"] or 0),
++            minutes=int(match["m"] or 0),
++            seconds=int(match["s"] or 0),
++        )
++
++    def __repr__(self) -> str:
++        return "Duration"
++
++
+ class FileInfoDict(ParamTypeInfoDict):
+     mode: str
+     encoding: str | None
+diff --git a/tests/test_types/test_Duration.py b/tests/test_types/test_Duration.py
+new file mode 100644
+index 0000000..5301b95
+--- /dev/null
++++ b/tests/test_types/test_Duration.py
+@@ -0,0 +1,29 @@
++from __future__ import annotations
++
++from datetime import timedelta
++
++import pytest
++
++import click
++
++
++@pytest.mark.parametrize(
++    ("value", "expected"),
++    [
++        ("90s", timedelta(seconds=90)),
++        ("15m", timedelta(minutes=15)),
++        ("1h30m", timedelta(hours=1, minutes=30)),
++        ("2d", timedelta(days=2)),
++        ("1d2h3m4s", timedelta(days=1, hours=2, minutes=3, seconds=4)),
++        ("45", timedelta(seconds=45)),
++        (timedelta(minutes=1), timedelta(minutes=1)),
++    ],
++)
++def test_duration(value, expected):
++    assert click.Duration().convert(value, None, None) == expected
++
++
++@pytest.mark.parametrize("value", ["abc", "5x", "", "  ", "s", "1m1h", "-5s", "1.5h"])
++def test_duration_invalid(value):
++    with pytest.raises(click.BadParameter, match="not a valid duration"):
++        click.Duration().convert(value, None, None)

@@ -1,0 +1,218 @@
+{
+ "t1-hexcolor-A-1": {
+  "tests_ran": true,
+  "pytest_cmds": 3,
+  "failed_cmds": 0,
+  "first_ok_cmd": 3
+ },
+ "t1-hexcolor-B-1": {
+  "tests_ran": false,
+  "pytest_cmds": 3,
+  "failed_cmds": 2,
+  "first_ok_cmd": null
+ },
+ "t1-hexcolor-C-1": {
+  "tests_ran": true,
+  "pytest_cmds": 1,
+  "failed_cmds": 0,
+  "first_ok_cmd": 1
+ },
+ "t2-suggest-A-1": {
+  "tests_ran": false,
+  "pytest_cmds": 4,
+  "failed_cmds": 1,
+  "first_ok_cmd": null
+ },
+ "t2-suggest-B-1": {
+  "tests_ran": false,
+  "pytest_cmds": 3,
+  "failed_cmds": 1,
+  "first_ok_cmd": null
+ },
+ "t2-suggest-C-1": {
+  "tests_ran": true,
+  "pytest_cmds": 2,
+  "failed_cmds": 0,
+  "first_ok_cmd": 1
+ },
+ "t3-suffix-B-1": {
+  "tests_ran": true,
+  "pytest_cmds": 4,
+  "failed_cmds": 2,
+  "first_ok_cmd": 8
+ },
+ "t3-suffix-C-1": {
+  "tests_ran": true,
+  "pytest_cmds": 1,
+  "failed_cmds": 0,
+  "first_ok_cmd": 3
+ },
+ "t4-duration-A-1": {
+  "tests_ran": true,
+  "pytest_cmds": 4,
+  "failed_cmds": 0,
+  "first_ok_cmd": 3
+ },
+ "t4-duration-B-1": {
+  "tests_ran": false,
+  "pytest_cmds": 3,
+  "failed_cmds": 2,
+  "first_ok_cmd": null
+ },
+ "t4-duration-C-1": {
+  "tests_ran": true,
+  "pytest_cmds": 2,
+  "failed_cmds": 0,
+  "first_ok_cmd": 7
+ },
+ "t1-hexcolor-B-2": {
+  "tests_ran": false,
+  "pytest_cmds": 3,
+  "failed_cmds": 3,
+  "first_ok_cmd": null
+ },
+ "t1-hexcolor-C-2": {
+  "tests_ran": true,
+  "pytest_cmds": 1,
+  "failed_cmds": 0,
+  "first_ok_cmd": 1
+ },
+ "t1-hexcolor-A-2": {
+  "tests_ran": true,
+  "pytest_cmds": 5,
+  "failed_cmds": 1,
+  "first_ok_cmd": 8
+ },
+ "t2-suggest-B-2": {
+  "tests_ran": true,
+  "pytest_cmds": 5,
+  "failed_cmds": 4,
+  "first_ok_cmd": 4
+ },
+ "t2-suggest-C-2": {
+  "tests_ran": true,
+  "pytest_cmds": 2,
+  "failed_cmds": 0,
+  "first_ok_cmd": 1
+ },
+ "t2-suggest-A-2": {
+  "tests_ran": false,
+  "pytest_cmds": 2,
+  "failed_cmds": 0,
+  "first_ok_cmd": null
+ },
+ "t3-suffix-B-2": {
+  "tests_ran": false,
+  "pytest_cmds": 3,
+  "failed_cmds": 2,
+  "first_ok_cmd": null
+ },
+ "t3-suffix-C-2": {
+  "tests_ran": true,
+  "pytest_cmds": 1,
+  "failed_cmds": 0,
+  "first_ok_cmd": 1
+ },
+ "t3-suffix-A-2": {
+  "tests_ran": true,
+  "pytest_cmds": 4,
+  "failed_cmds": 1,
+  "first_ok_cmd": 7
+ },
+ "t4-duration-B-2": {
+  "tests_ran": true,
+  "pytest_cmds": 5,
+  "failed_cmds": 4,
+  "first_ok_cmd": 7
+ },
+ "t4-duration-C-2": {
+  "tests_ran": true,
+  "pytest_cmds": 1,
+  "failed_cmds": 0,
+  "first_ok_cmd": 1
+ },
+ "t4-duration-A-2": {
+  "tests_ran": true,
+  "pytest_cmds": 3,
+  "failed_cmds": 0,
+  "first_ok_cmd": 3
+ },
+ "t1-hexcolor-C-3": {
+  "tests_ran": true,
+  "pytest_cmds": 2,
+  "failed_cmds": 0,
+  "first_ok_cmd": 1
+ },
+ "t1-hexcolor-A-3": {
+  "tests_ran": true,
+  "pytest_cmds": 3,
+  "failed_cmds": 0,
+  "first_ok_cmd": 3
+ },
+ "t1-hexcolor-B-3": {
+  "tests_ran": true,
+  "pytest_cmds": 3,
+  "failed_cmds": 2,
+  "first_ok_cmd": 3
+ },
+ "t2-suggest-C-3": {
+  "tests_ran": true,
+  "pytest_cmds": 2,
+  "failed_cmds": 0,
+  "first_ok_cmd": 1
+ },
+ "t2-suggest-A-3": {
+  "tests_ran": true,
+  "pytest_cmds": 3,
+  "failed_cmds": 0,
+  "first_ok_cmd": 3
+ },
+ "t2-suggest-B-3": {
+  "tests_ran": false,
+  "pytest_cmds": 3,
+  "failed_cmds": 1,
+  "first_ok_cmd": null
+ },
+ "t3-suffix-C-3": {
+  "tests_ran": true,
+  "pytest_cmds": 1,
+  "failed_cmds": 0,
+  "first_ok_cmd": 2
+ },
+ "t3-suffix-A-3": {
+  "tests_ran": true,
+  "pytest_cmds": 4,
+  "failed_cmds": 0,
+  "first_ok_cmd": 4
+ },
+ "t3-suffix-B-3": {
+  "tests_ran": false,
+  "pytest_cmds": 3,
+  "failed_cmds": 1,
+  "first_ok_cmd": null
+ },
+ "t4-duration-C-3": {
+  "tests_ran": true,
+  "pytest_cmds": 2,
+  "failed_cmds": 0,
+  "first_ok_cmd": 1
+ },
+ "t4-duration-A-3": {
+  "tests_ran": true,
+  "pytest_cmds": 3,
+  "failed_cmds": 0,
+  "first_ok_cmd": 3
+ },
+ "t4-duration-B-3": {
+  "tests_ran": false,
+  "pytest_cmds": 4,
+  "failed_cmds": 3,
+  "first_ok_cmd": null
+ },
+ "t3-suffix-A-1": {
+  "tests_ran": true,
+  "pytest_cmds": 5,
+  "failed_cmds": 1,
+  "first_ok_cmd": 8
+ }
+}

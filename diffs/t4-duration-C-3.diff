@@ -1,0 +1,205 @@
+diff --git a/CHANGES.md b/CHANGES.md
+index 3efb850..e5ac39c 100644
+--- a/CHANGES.md
++++ b/CHANGES.md
+@@ -2,6 +2,8 @@
+ 
+ Unreleased
+ 
++- Add {data}`Duration`, a parameter type that converts strings such as `90s`,
++  `1h30m` or `1d2h3m4s` to {class}`datetime.timedelta`.
+ - Drop support for Python 3.10. {pr}`3920` {pr}`3921`
+ - A parameter name that is not a valid Python identifier, or that is a Python
+   keyword, is deprecated and raises `TypeError` in Click 9.0. {pr}`3866`
+diff --git a/docs/api.md b/docs/api.md
+index df62cf5..8b45713 100644
+--- a/docs/api.md
++++ b/docs/api.md
+@@ -227,6 +227,10 @@ classes and functions.
+ .. autodata:: UUID
+ ```
+ 
++```{eval-rst}
++.. autodata:: Duration
++```
++
+ ```{eval-rst}
+ .. autodata:: UNPROCESSED
+ ```
+diff --git a/docs/parameter-types.md b/docs/parameter-types.md
+index 470eb07..0929769 100644
+--- a/docs/parameter-types.md
++++ b/docs/parameter-types.md
+@@ -122,6 +122,8 @@ The supported parameter {ref}`click-api-types` are
+ 
+ - {data}`click.UUID`: A parameter that accepts UUID values. This is not automatically guessed but represented as
+   {class}`uuid.UUID`.
++- {data}`click.Duration`: A parameter that accepts durations such as `90s`, `1h30m` or `2d` and converts them to
++  {class}`datetime.timedelta`. A bare number means seconds.
+ 
+ ```{eval-rst}
+ *   .. autoclass:: Choice
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..61f8c42 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -56,6 +56,7 @@ from .termui import unstyle as unstyle
+ from .types import BOOL as BOOL
+ from .types import Choice as Choice
+ from .types import DateTime as DateTime
++from .types import Duration as Duration
+ from .types import File as File
+ from .types import FLOAT as FLOAT
+ from .types import FloatRange as FloatRange
+diff --git a/src/click/types.py b/src/click/types.py
+index 5d11e9f..e9ae907 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -4,11 +4,13 @@ import abc
+ import collections.abc as cabc
+ import enum
+ import os
++import re
+ import stat
+ import sys
+ import typing as t
+ import uuid
+ from datetime import datetime
++from datetime import timedelta
+ from gettext import gettext as _
+ from gettext import ngettext
+ 
+@@ -878,6 +880,59 @@ class UUIDParameterType(ParamType[uuid.UUID]):
+         return "UUID"
+ 
+ 
++class DurationParamType(ParamType[timedelta]):
++    """Converts strings such as ``90s``, ``15m``, ``1h30m``, ``2d`` or
++    ``1d2h3m4s`` to a :class:`~datetime.timedelta`. The units are ``d``,
++    ``h``, ``m`` and ``s``, which must appear in that order. A bare number
++    means seconds. A value that is already a :class:`~datetime.timedelta` is
++    returned unchanged.
++
++    .. versionadded:: 8.6.0
++    """
++
++    name = "duration"
++
++    _pattern = re.compile(
++        r"(?:(?P<d>\d+)d)?(?:(?P<h>\d+)h)?(?:(?P<m>\d+)m)?(?:(?P<s>\d+)s?)?",
++        re.ASCII,
++    )
++
++    def convert(
++        self, value: timedelta | str, param: Parameter | None, ctx: Context | None
++    ) -> timedelta:
++        if isinstance(value, timedelta):
++            return value
++
++        text = value.strip()
++        match = self._pattern.fullmatch(text)
++
++        # A bare number is seconds, but a unit-less number is only allowed
++        # when it is the whole value, so "1h30" is rejected.
++        if match is None or not text or (
++            match["s"] is not None
++            and not text.endswith("s")
++            and text != match["s"]
++        ):
++            self.fail(
++                _("{value!r} is not a valid duration.").format(value=value), param, ctx
++            )
++
++        try:
++            return timedelta(
++                days=int(match["d"] or 0),
++                hours=int(match["h"] or 0),
++                minutes=int(match["m"] or 0),
++                seconds=int(match["s"] or 0),
++            )
++        except OverflowError:
++            self.fail(
++                _("{value!r} is not a valid duration.").format(value=value), param, ctx
++            )
++
++    def __repr__(self) -> str:
++        return "DURATION"
++
++
+ class FileInfoDict(ParamTypeInfoDict):
+     mode: str
+     encoding: str | None
+@@ -1400,6 +1455,11 @@ BOOL: t.Final[BoolParamType] = BoolParamType()
+ #: A UUID parameter.
+ UUID: t.Final[UUIDParameterType] = UUIDParameterType()
+ 
++#: A duration parameter, converted to :class:`datetime.timedelta`.
++#:
++#: .. versionadded:: 8.6.0
++Duration: t.Final[DurationParamType] = DurationParamType()
++
+ 
+ class OptionHelpExtra(t.TypedDict, total=False):
+     envvars: tuple[str, ...]
+diff --git a/tests/test_basic.py b/tests/test_basic.py
+index 1a98d9c..9ea69a4 100644
+--- a/tests/test_basic.py
++++ b/tests/test_basic.py
+@@ -1,5 +1,6 @@
+ from __future__ import annotations
+ 
++import datetime
+ import enum
+ import os
+ 
+@@ -976,3 +977,34 @@ def test_cast_multi_default(runner, nargs, multiple, default, expect):
+     result = runner.invoke(cli, standalone_mode=False)
+     assert result.exception is None
+     assert result.return_value == expect
++
++
++@pytest.mark.parametrize(
++    ("value", "expect"),
++    [
++        ("90s", datetime.timedelta(seconds=90)),
++        ("15m", datetime.timedelta(minutes=15)),
++        ("1h30m", datetime.timedelta(hours=1, minutes=30)),
++        ("2d", datetime.timedelta(days=2)),
++        ("1d2h3m4s", datetime.timedelta(days=1, hours=2, minutes=3, seconds=4)),
++        ("45", datetime.timedelta(seconds=45)),
++        (" 5m ", datetime.timedelta(minutes=5)),
++        (datetime.timedelta(hours=1), datetime.timedelta(hours=1)),
++    ],
++)
++def test_duration_valid(value, expect):
++    assert click.Duration.convert(value, None, None) == expect
++
++
++@pytest.mark.parametrize(
++    "value", ["abc", "5x", "", "  ", "1h30", "30m1h", "-5s", "1.5h", "s"]
++)
++def test_duration_invalid(runner, value):
++    @click.command()
++    @click.option("--d", type=click.Duration)
++    def cli(d):
++        click.echo(repr(d))
++
++    result = runner.invoke(cli, ["--d", value])
++    assert result.exit_code == 2
++    assert "is not a valid duration." in result.output
+diff --git a/tests/test_info_dict.py b/tests/test_info_dict.py
+index 58babcc..c22d8ea 100644
+--- a/tests/test_info_dict.py
++++ b/tests/test_info_dict.py
+@@ -155,6 +155,11 @@ HELLO_GROUP = (
+         pytest.param(
+             click.UUID, {"param_type": "UUID", "name": "uuid"}, id="UUID ParamType"
+         ),
++        pytest.param(
++            click.Duration,
++            {"param_type": "Duration", "name": "duration"},
++            id="Duration ParamType",
++        ),
+         pytest.param(
+             click.File(),
+             {"param_type": "File", "name": "filename", "mode": "r", "encoding": None},

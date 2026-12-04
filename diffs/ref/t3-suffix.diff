@@ -1,0 +1,31 @@
+diff --git a/src/click/types.py b/src/click/types.py
+index 5d11e9f..09110dd 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -1086,7 +1086,9 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+         allow_dash: bool = False,
+         path_type: type[_PathT_co] | None = None,
+         executable: bool = False,
++        suffixes: t.Sequence[str] | None = None,
+     ) -> None:
++        self.suffixes = tuple(s.lower() for s in suffixes) if suffixes else None
+         self.exists = exists
+         self.file_okay = file_okay
+         self.dir_okay = dir_okay
+@@ -1144,6 +1146,16 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+             if self.resolve_path:
+                 rv = os.path.realpath(rv)
+ 
++            if self.suffixes and not os.path.isdir(rv):
++                ext = os.path.splitext(os.fsdecode(rv))[1].lower()
++                if ext not in self.suffixes:
++                    self.fail(
++                        f"{format_filename(value)!r} must end with one of: "
++                        + ", ".join(self.suffixes),
++                        param,
++                        ctx,
++                    )
++
+             try:
+                 st = os.stat(rv)
+             except OSError:

@@ -1,0 +1,126 @@
+diff --git a/CHANGES.md b/CHANGES.md
+index 3efb850..d9cbc81 100644
+--- a/CHANGES.md
++++ b/CHANGES.md
+@@ -3,6 +3,8 @@
+ Unreleased
+ 
+ - Drop support for Python 3.10. {pr}`3920` {pr}`3921`
++- {func}`style` and {func}`secho` accept hex color strings such as `"#ff8800"`
++  and `"#f80"` for `fg` and `bg`, equivalent to an RGB tuple.
+ - A parameter name that is not a valid Python identifier, or that is a Python
+   keyword, is deprecated and raises `TypeError` in Click 9.0. {pr}`3866`
+ - An {class}`Option` name written as a Python identifier is deprecated when it
+diff --git a/src/click/termui.py b/src/click/termui.py
+index 8fe0085..06577a6 100644
+--- a/src/click/termui.py
++++ b/src/click/termui.py
+@@ -6,6 +6,7 @@ import io
+ import itertools
+ import os
+ import re
++import string
+ import sys
+ import typing as t
+ from contextlib import AbstractContextManager
+@@ -618,6 +619,10 @@ def _interpret_color(color: int | tuple[int, int, int] | str, offset: int = 0) -
+     if isinstance(color, str) and color in _ansi_colors:
+         return str(_ansi_colors[color] + offset)
+ 
++    elif isinstance(color, str) and (rgb := _parse_hex_color(color)) is not None:
++        r, g, b = rgb
++        return f"{38 + offset};2;{r:d};{g:d};{b:d}"
++
+     # bool is an int subclass: without the exclusion, True and False would
+     # silently render as the palette indices 1 and 0.
+     elif isinstance(color, int) and not isinstance(color, bool):
+@@ -638,6 +643,23 @@ def _interpret_color(color: int | tuple[int, int, int] | str, offset: int = 0) -
+     raise ValueError(_("Unknown color {colour!r}").format(colour=color))
+ 
+ 
++def _parse_hex_color(color: str) -> tuple[int, int, int] | None:
++    """Parse ``#rrggbb`` or ``#rgb`` (case-insensitive) into an RGB tuple, or
++    return ``None`` if ``color`` is not a valid hex color."""
++    if len(color) not in (4, 7) or color[0] != "#":
++        return None
++
++    digits = color[1:]
++
++    if any(c not in string.hexdigits for c in digits):
++        return None
++
++    if len(digits) == 3:
++        digits = "".join(c * 2 for c in digits)
++
++    return int(digits[0:2], 16), int(digits[2:4], 16), int(digits[4:6], 16)
++
++
+ def style(
+     text: t.Any,
+     fg: int | tuple[int, int, int] | str | None = None,
+@@ -690,6 +712,8 @@ def style(
+         8-bit/256-color mode.
+     -   An RGB tuple of three integers in [0, 255]. The terminal must
+         support 24-bit/true-color mode.
++    -   A hex string such as ``"#ff8800"`` or the short form ``"#f80"``,
++        case-insensitive. This is equivalent to the RGB tuple.
+ 
+     See https://en.wikipedia.org/wiki/ANSI_color and
+     https://gist.github.com/XVilka/8346728 for more information.
+@@ -713,6 +737,9 @@ def style(
+                   string which means that styles do not carry over.  This
+                   can be disabled to compose styles.
+ 
++    .. versionchanged:: 8.6.0
++        Colors may be given as hex strings, ``"#rrggbb"`` or ``"#rgb"``.
++
+     .. versionchanged:: 8.5.0
+         All invalid color values raise :exc:`ValueError`. 256-color index
+         ``0`` is no longer ignored.
+diff --git a/tests/test_utils/test_style.py b/tests/test_utils/test_style.py
+index bf66d2a..39aa308 100644
+--- a/tests/test_utils/test_style.py
++++ b/tests/test_utils/test_style.py
+@@ -131,6 +131,13 @@ def test_styling(styles, codes, text):
+         (-1, 0, 0),
+         (0, 256, 0),
+         (0.0, 0.0, 0.0),
++        "#",
++        "#12345",
++        "#1234567",
++        "#gggggg",
++        "#ggg",
++        "ff8800",
++        "#ff88００",
+     ],
+ )
+ def test_styling_invalid_color(param, value):
+@@ -138,6 +145,28 @@ def test_styling_invalid_color(param, value):
+         click.style("x y", **{param: value})
+ 
+ 
++@pytest.mark.parametrize(
++    ("value", "rgb"),
++    [
++        ("#ff8800", (255, 136, 0)),
++        ("#FF8800", (255, 136, 0)),
++        ("#f80", (255, 136, 0)),
++        ("#F80", (255, 136, 0)),
++        ("#000", (0, 0, 0)),
++        ("#aBcDeF", (171, 205, 239)),
++    ],
++)
++def test_styling_hex_color(value, rgb):
++    assert click.style("x", fg=value, bg=value) == click.style("x", fg=rgb, bg=rgb)
++    assert click.style("x", fg=value).startswith("\x1b[38;2;")
++    assert click.style("x", bg=value).startswith("\x1b[48;2;")
++
++
++def test_secho_hex_color(capfd):
++    click.secho("x", fg="#f80", color=True)
++    assert capfd.readouterr().out == "\x1b[38;2;255;136;0mx\x1b[0m\n"
++
++
+ def test_unstyle_exception_message():
+     """A styled exception message reads back as plain text."""
+     exception = click.ClickException(click.style("red", fg="red") + " text")

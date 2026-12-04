@@ -1,0 +1,105 @@
+diff --git a/CHANGES.md b/CHANGES.md
+index 3efb850..ed0ab9c 100644
+--- a/CHANGES.md
++++ b/CHANGES.md
+@@ -3,6 +3,8 @@
+ Unreleased
+ 
+ - Drop support for Python 3.10. {pr}`3920` {pr}`3921`
++- {func}`style` and {func}`secho` accept hex colors such as `"#ff8800"` and
++  `"#f80"` for `fg` and `bg`, emitting the same 24-bit codes as an RGB tuple.
+ - A parameter name that is not a valid Python identifier, or that is a Python
+   keyword, is deprecated and raises `TypeError` in Click 9.0. {pr}`3866`
+ - An {class}`Option` name written as a Python identifier is deprecated when it
+diff --git a/src/click/termui.py b/src/click/termui.py
+index 8fe0085..57da074 100644
+--- a/src/click/termui.py
++++ b/src/click/termui.py
+@@ -613,11 +613,21 @@ def clear() -> None:
+     echo("\033[2J\033[1;1H", nl=False)
+ 
+ 
++_hex_color_re = re.compile(r"#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})")
++
++
+ def _interpret_color(color: int | tuple[int, int, int] | str, offset: int = 0) -> str:
+     """Interprets a color value and returns the corresponding ANSI code."""
+     if isinstance(color, str) and color in _ansi_colors:
+         return str(_ansi_colors[color] + offset)
+ 
++    elif isinstance(color, str) and _hex_color_re.fullmatch(color):
++        digits = color[1:]
++        if len(digits) == 3:
++            digits = "".join(d * 2 for d in digits)
++        r, g, b = (int(digits[i : i + 2], 16) for i in (0, 2, 4))
++        return f"{38 + offset};2;{r:d};{g:d};{b:d}"
++
+     # bool is an int subclass: without the exclusion, True and False would
+     # silently render as the palette indices 1 and 0.
+     elif isinstance(color, int) and not isinstance(color, bool):
+@@ -690,6 +700,8 @@ def style(
+         8-bit/256-color mode.
+     -   An RGB tuple of three integers in [0, 255]. The terminal must
+         support 24-bit/true-color mode.
++    -   A hex string such as ``"#ff8800"`` or the short form ``"#f80"``,
++        case-insensitive. It is the same as the equivalent RGB tuple.
+ 
+     See https://en.wikipedia.org/wiki/ANSI_color and
+     https://gist.github.com/XVilka/8346728 for more information.
+@@ -713,6 +725,9 @@ def style(
+                   string which means that styles do not carry over.  This
+                   can be disabled to compose styles.
+ 
++    .. versionchanged:: 8.6.0
++        Colors can be given as hex strings, ``"#rrggbb"`` or ``"#rgb"``.
++
+     .. versionchanged:: 8.5.0
+         All invalid color values raise :exc:`ValueError`. 256-color index
+         ``0`` is no longer ignored.
+diff --git a/tests/test_utils/test_style.py b/tests/test_utils/test_style.py
+index bf66d2a..df4f459 100644
+--- a/tests/test_utils/test_style.py
++++ b/tests/test_utils/test_style.py
+@@ -116,6 +116,14 @@ def test_styling(styles, codes, text):
+         "",
+         "banana",
+         "BLACK",
++        "#12345",
++        "#gggggg",
++        "#ggg",
++        "#1234567",
++        "#ff88",
++        "ff8800",
++        "#ff8800\n",
++        "# f80",
+         b"red",
+         True,
+         False,
+@@ -138,6 +146,27 @@ def test_styling_invalid_color(param, value):
+         click.style("x y", **{param: value})
+ 
+ 
++@pytest.mark.parametrize(
++    ("hex_color", "rgb"),
++    [
++        ("#ff8800", (255, 136, 0)),
++        ("#FF8800", (255, 136, 0)),
++        ("#f80", (255, 136, 0)),
++        ("#F80", (255, 136, 0)),
++        ("#000", (0, 0, 0)),
++        ("#aBc", (170, 187, 204)),
++    ],
++)
++@pytest.mark.parametrize("param", ["fg", "bg"])
++def test_styling_hex_color(param, hex_color, rgb):
++    assert click.style("x", **{param: hex_color}) == click.style("x", **{param: rgb})
++
++
++def test_secho_hex_color(capfd):
++    click.secho("x", fg="#f80", bg="#000000", color=True)
++    assert capfd.readouterr().out == "\x1b[38;2;255;136;0m\x1b[48;2;0;0;0mx\x1b[0m\n"
++
++
+ def test_unstyle_exception_message():
+     """A styled exception message reads back as plain text."""
+     exception = click.ClickException(click.style("red", fg="red") + " text")
